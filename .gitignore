@@ -1,0 +1,4 @@
+*.dll
+*.bak
+__pycache__/
+*.pyc

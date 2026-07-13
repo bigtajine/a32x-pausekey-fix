@@ -1,6 +1,6 @@
 # A32X Pause-Key Fix
 
-A small patch that rebinds FlightSimLabs A32X's hardcoded "P" hotkey to the actual Pause key.
+A small patch that removes FlightSimLabs A32X's hardcoded "P" hotkey.
 
 ## Overview
 
@@ -13,11 +13,15 @@ Pressing P fires the A321's own handler, which is wired directly into `FSLSounds
 The default-key value is stored as a short inline C-string in a fixed 8-byte slot immediately before the `"A320X.MSFS Keyboard.Pause Toggle"` label string:
 
 ```
-50 00 00 00 00 00 00 00   ->   50 41 55 53 45 00 00 00
-"P\0\0\0\0\0\0\0"                "PAUSE\0\0\0"
+50 00 00 00 00 00 00 00   ->   00 00 00 00 00 00 00 00
+"P\0\0\0\0\0\0\0"                (empty)
 ```
 
 The script locates this slot by searching for the label string and reading the 8 bytes before it. It patches only when exactly one match is found.
+
+This zeroes the default binding out entirely rather than substituting a different key. Traced into `FSLEvents.dll`'s `RegisterEvent` (what this control's registration eventually calls), an empty key string is an explicitly-handled case — it's checked and the keybind attach step is simply skipped, with the event still registering successfully. So the underlying "Pause at Top of Descent" feature keeps working; nothing just captures P by default anymore. The control still exists and can be bound to a key of your choosing in MSFS's own Controls options if you want one.
+
+See [ANALYSIS.md](ANALYSIS.md) for the full technical writeup (root cause, call-chain trace, and disassembly evidence for why the empty key is safe).
 
 ## Usage
 

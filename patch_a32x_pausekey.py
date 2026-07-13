@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-# Rebinds FSLabs A32X's private "Pause Toggle" hotkey from P to PAUSE.
+# Removes FSLabs A32X's hardcoded "P" default keybind for its private
+# Pause Toggle control, the same way patch_fsrealistic.py neutralizes
+# FSRealistic's hardcoded F-key camera reset: kill the forced default,
+# leave everything else (the feature, the event registration, MSFS's own
+# keybind system) alone.
 #
 # FSL_A32XX.dll registers its own custom input event
 # ("A320X.MSFS Keyboard.Pause Toggle", used for the Pause-at-Top-of-Descent
@@ -18,10 +22,14 @@
 #     50 00 00 00 00 00 00 00   "P\0\0\0\0\0\0\0"
 #     "A320X.MSFS Keyboard.Pause Toggle\0"
 #
-# This patch overwrites that slot with "PAUSE\0" (the VK_PAUSE key name),
-# rebinding the aircraft's private hotkey off of the arbitrary P key and
-# onto the actual Pause key it's semantically tied to. Nothing else in the
-# DLL is touched.
+# This patch zeroes that slot out entirely. Traced into FSLEvents.dll's
+# RegisterEvent (the function this eventually calls), an empty key string
+# is an explicitly-handled case - it checks the parsed key length and
+# simply skips attaching a keybind when it's zero, still registering the
+# event and returning success. So this doesn't disable the TD auto-pause
+# feature, it just means nothing captures the P key by default anymore.
+# The control still exists and can be bound to a key of your choosing in
+# MSFS's own Controls options if you want one.
 #
 # Usage: python patch_a32x_pausekey.py <path to FSL_A32XX.dll>
 # Close MSFS first. Original is backed up to FSL_A32XX.dll.bak.
@@ -32,7 +40,7 @@ from pathlib import Path
 LABEL = b"A320X.MSFS Keyboard.Pause Toggle\x00"
 SLOT_SIZE = 8
 OLD_KEY = b"P\x00\x00\x00\x00\x00\x00\x00"
-NEW_KEY = b"PAUSE\x00\x00\x00"  # 6 bytes + 2 padding = 8, still NUL-terminated
+NEW_KEY = b"\x00" * SLOT_SIZE  # empty key - no default binding
 
 assert len(OLD_KEY) == SLOT_SIZE
 assert len(NEW_KEY) == SLOT_SIZE
@@ -83,7 +91,7 @@ def main():
 
     pos = hits[0]
     print(f"[i] Pause Toggle default-key slot at file offset {pos:#x}")
-    print(f"    {OLD_KEY.hex()} -> {NEW_KEY.hex()}  ('P' -> 'PAUSE')")
+    print(f"    {OLD_KEY.hex()} -> {NEW_KEY.hex()}  ('P' -> unbound)")
 
     backup_path = dll_path.with_suffix(dll_path.suffix + ".bak")
     if not backup_path.exists():
